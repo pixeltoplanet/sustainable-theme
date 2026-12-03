@@ -93,15 +93,15 @@ jobs:
             --exclude='.git' \
             --exclude='.github' \
             --exclude='node_modules' \
-            --exclude='src' \
-            --exclude='.vscode' \
-            --exclude='.cursor' \
-            --exclude='.docs' \
+            --exclude='/src' \
+            --exclude='/.vscode' \
+            --exclude='/.cursor' \
+            --exclude='/.docs' \
             --exclude='.docs/*' \
-            --exclude='scripts' \
+            --exclude='/scripts' \
             --exclude='.gitignore' \
             --exclude='.cursorrules' \
-            --exclude='_cursor' \
+            --exclude='/_cursor' \
             --exclude='package.json' \
             --exclude='package-lock.json' \
             --exclude='bun.lockb' \
@@ -114,6 +114,27 @@ jobs:
             --exclude='*.zip' \
             ./ /tmp/sustainable-theme/
           cd /tmp && zip -r sustainable-theme.zip sustainable-theme/
+
+      - name: Verify zip contains every built asset
+        # Unanchored rsync excludes once dropped dist/scripts from a release zip.
+        run: |
+          zip_file=/tmp/sustainable-theme.zip
+          listing=$(unzip -Z1 "$zip_file")
+          root=$(head -n1 <<< "$listing" | cut -d/ -f1)
+          found=0
+          missing=0
+          for dir in dist build; do
+            [ -d "$dir" ] || continue
+            found=1
+            while IFS= read -r f; do
+              if ! grep -qxF "$root/$f" <<< "$listing"; then
+                echo "::error::Missing from zip: $f"
+                missing=1
+              fi
+            done < <(find "$dir" -type f ! -name '*.map' ! -name '.DS_Store' ! -name '*.log')
+          done
+          [ "$found" = 1 ] || { echo "::error::No dist/ or build/ folder to verify"; exit 1; }
+          exit $missing
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
